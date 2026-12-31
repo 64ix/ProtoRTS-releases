@@ -7,7 +7,6 @@
   <meta name="protorts-portal" content="">
   <title>Hautes-Rives · ProtoRTS</title>
   <link rel="icon" href="icon.png">
-  <link rel="modulepreload" href="_framework/dotnet.js">
   <style>
     @font-face { font-family: Bree; src: url("BreeSerif.ttf") }
     * { box-sizing: border-box }
@@ -34,6 +33,9 @@
       .portrait { display: block; max-width: 18em; color: #ffda84 }
     }
     button { font: inherit; background: #fac45b; color: #102432; padding: .6em 1.5em; border: 0; border-radius: 5px; cursor: pointer }
+    dialog { background: #102432; color: inherit; text-align: center; padding: 1.5em; border: 1px solid #ffda84; border-radius: 8px }
+    dialog::backdrop { background: #102432aa }
+    output { position: fixed; bottom: 1em; left: 50%; transform: translateX(-50%); padding: .8em 1.2em; background: #102432; border-radius: 6px; text-align: center; pointer-events: none }
   </style>
 </head>
 <body>
@@ -48,45 +50,61 @@
     <button hidden onclick="location.reload()">Réessayer</button>
     <noscript>Activez JavaScript pour jouer.</noscript>
   </main>
-  <script src="godot.js"></script>
+  <dialog aria-labelledby="save">
+    <strong id="save">Profil non enregistré</strong>
+    <p>Gardez cet onglet ouvert. Libérez de l’espace ou autorisez le stockage sur ce site, puis réessayez.</p>
+    <button>Réessayer l’enregistrement</button>
+  </dialog>
+  <output hidden>Pour coller, utilisez Ctrl+V ou ⌘V.</output>
   <script type="module">
     const splash = document.querySelector('main')
     const progress = document.querySelector('progress')
     const status = document.querySelector('[role=status]')
+    const canvas = document.querySelector('canvas')
+    const retry = splash.querySelector('button')
+    let timer
+    function watch() {
+      clearTimeout(timer)
+      if (!retry.hidden) {
+        retry.hidden = true
+        status.textContent = 'Chargement du jeu…'
+      }
+      timer = setTimeout(() => {
+        status.textContent = 'Le chargement semble bloqué. Vous pouvez patienter ou réessayer.'
+        retry.hidden = false
+      }, 90000)
+    }
     function fail(message) {
+      clearTimeout(timer)
       progress.hidden = true
       status.textContent = message
-      document.querySelector('button').hidden = false
+      retry.hidden = false
     }
 
-    async function play() {
-      if (location.protocol === 'file:') return fail('Ouvrez le jeu depuis un serveur web.')
+    async function play(lock) {
+      if (!lock) return fail('Hautes-Rives est déjà ouvert dans un autre onglet. Fermez-le puis réessayez ici.')
+      watch()
+      const [{ bindPaste, bindStorage }, , manifest] = await Promise.all([
+        import('./browser.js'), import('./godot.js'), fetch('twodog.sizes.json')
+      ])
+      if (!manifest.ok) throw new Error('Missing size manifest.')
       if (Engine.getMissingFeatures({ threads: false }).length) {
         return fail('Utilisez un navigateur compatible avec WebGL 2 et WebAssembly, avec l’accélération graphique activée.')
       }
-      const sizes = await fetch('twodog.sizes.json').then(response => response.json())
+      const sizes = await manifest.json()
       const engine = new Engine({
         executable: 'godot', canvasResizePolicy: 2, focusCanvas: true, experimentalVK: true,
         ensureCrossOriginIsolationHeaders: false, fileSizes: sizes,
         onProgress(current, total) {
+          if (progress.hidden || !splash.isConnected) return
+          watch()
           if (total <= 0) return
           progress.value = 100 * current / total
           if (current >= total) status.textContent = 'Préparation de la vallée…'
         }
       })
-      const show = () => {
-        splash.remove()
-        document.querySelector('canvas').focus()
-      }
-      if (Engine.reportsFrames) {
-        window.addEventListener('2dog:frame', function frame(event) {
-          if (event.detail < 4) return
-          window.removeEventListener('2dog:frame', frame)
-          show()
-        })
-      }
       const portal = document.querySelector('meta[name=protorts-portal]').content.trim()
-      const args = []
+      const args = ['--main-pack', 'godot.pck']
       if (portal) {
         const url = new URL(portal, location.href)
         if (url.origin !== location.origin || url.username || url.password) {
@@ -94,13 +112,35 @@
         }
         args.push('--protorts-portal', url.href)
       }
-      await engine.startGame({ args })
-      if (!Engine.reportsFrames) show()
+      await Promise.all([engine.init('godot'), engine.preloadFile('godot.pck', 'godot.pck')])
+      bindStorage(engine.rtenv.FS, document.querySelector('dialog'))
+      bindPaste(canvas, document.querySelector('output'))
+      window.addEventListener('2dog:frame', function frame(event) {
+        if (event.detail < 4) return
+        window.removeEventListener('2dog:frame', frame)
+        clearTimeout(timer)
+        splash.remove()
+        canvas.focus()
+      })
+      await engine.start({ args })
+      // The Web Lock must outlive start(). The browser releases it with the document.
+      await new Promise(() => {})
     }
 
-    play().catch(error => {
+    async function openProfile() {
+      if (location.protocol === 'file:') return fail('Ouvrez le jeu depuis un serveur web.')
+      if (!navigator.locks?.request) {
+        return fail('Ouvrez le jeu en HTTPS dans un navigateur récent pour protéger votre profil.')
+      }
+      await navigator.locks.request('Hautes-Rives /userfs', { ifAvailable: true }, play)
+    }
+
+    window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
+    openProfile().catch(error => {
       console.error(error)
-      fail('Le jeu n’a pas pu démarrer. Vérifiez votre connexion et réessayez.')
+      fail(error?.name === 'ProfileError' || error?.name === 'SecurityError'
+        ? 'Impossible d’ouvrir votre profil. Autorisez le stockage sur ce site puis réessayez.'
+        : 'Le jeu n’a pas pu démarrer. Vérifiez votre connexion et réessayez.')
     })
   </script>
 </body>

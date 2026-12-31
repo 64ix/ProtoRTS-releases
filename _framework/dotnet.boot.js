@@ -1,7 +1,7 @@
 export const config = /*json-start*/{
   "mainAssemblyName": "Web.dll",
   "resources": {
-    "hash": "sha256-xuhuny4qLoTobkc5lZ37rd0Hv9Be76hZZ63nI87POFQ=",
+    "hash": "sha256-2rhRIzYtT1GYn/eRAvzdwFEehZw6MuwafOnuUEJamUs=",
     "jsModuleNative": [
       {
         "name": "dotnet.native.js"
@@ -44,7 +44,7 @@ export const config = /*json-start*/{
       {
         "virtualPath": "System.Runtime.InteropServices.JavaScript.wasm",
         "name": "System.Runtime.InteropServices.JavaScript.wasm",
-        "hash": "sha256-CrH4Pf140dgPPGRZhOdSOLwpEsfTXEAVunamnDKJ/Hw="
+        "hash": "sha256-vsb2XKUTidKrjHR29w33oY+r4exRKlxtkaCw7ouOHr4="
       }
     ],
     "assembly": [
@@ -61,7 +61,7 @@ export const config = /*json-start*/{
       {
         "virtualPath": "godot-client.wasm",
         "name": "godot-client.wasm",
-        "hash": "sha256-qb2OfI29MGGqWbu4grcN3SSbOMyHO/VUwf1W1sP+Nno="
+        "hash": "sha256-3mTe1f7h2DBlk8rzf5nA5wp11OzeepF6Ge2oCOVWoV8="
       },
       {
         "virtualPath": "GodotSharp.wasm",
@@ -296,7 +296,7 @@ export const config = /*json-start*/{
       {
         "virtualPath": "System.Runtime.wasm",
         "name": "System.Runtime.wasm",
-        "hash": "sha256-nt8UPYzsuF0+bXEXMkQYIR3Odtmkc19nQ65Hq8itJJI="
+        "hash": "sha256-2y2RxChb7c9l9CkUnBKaMfh8mkyPlpaNW7Jl4NcLI+w="
       },
       {
         "virtualPath": "System.Runtime.InteropServices.wasm",
@@ -396,7 +396,7 @@ export const config = /*json-start*/{
       {
         "virtualPath": "Web.wasm",
         "name": "Web.wasm",
-        "hash": "sha256-FVlnUlQVftkNo4jOKI4yhErbx35o9kdR0KOgFIgf5Uc="
+        "hash": "sha256-d1eCgMjCnPf4lc4mE2B1jc8Gk4bn5MaYnFRkwpaTSDw="
       }
     ]
   },

@@ -1231,31 +1231,22 @@ const Engine = (function () {
 					Engine.load(basePath, this.config.fileSizes[`${basePath}.wasm`], this.config.precompressedSuffix);
 				}
 				const me = this;
-				function doInit(promise) {
-					// Care! Promise chaining is bogus with old emscripten versions.
-					// This caused a regression with the Mono build (which uses an older emscripten version).
-					// Make sure to test that when refactoring.
-					return new Promise(function (resolve, reject) {
-						promise.then(function (response) {
-							const cloned = new Response(response.clone().body, { 'headers': [['content-type', 'application/wasm']] });
-							Godot(me.config.getModuleConfig(loadPath, cloned)).then(function (module) {
-								if (typeof performance !== 'undefined') {
-									performance.mark('2dog:runtime-created');
-								}
-								const paths = me.config.persistentPaths;
-								module['initFS'](paths).then(function (err) {
-									if (typeof performance !== 'undefined') {
-										performance.mark('2dog:fs-ready');
-									}
-									me.rtenv = module;
-									if (me.config.unloadAfterInit) {
-										Engine.unload();
-									}
-									resolve();
-								});
-							});
-						});
-					});
+				async function doInit(promise) {
+					const response = await promise;
+					const cloned = new Response(response.clone().body, { 'headers': [['content-type', 'application/wasm']] });
+					const module = await Godot(me.config.getModuleConfig(loadPath, cloned));
+					performance.mark('2dog:runtime-created');
+					try {
+						const error = await module['initFS'](me.config.persistentPaths);
+						if (error) throw error;
+					} catch {
+						throw new DOMException('Cannot open the player profile.', 'ProfileError');
+					}
+					performance.mark('2dog:fs-ready');
+					me.rtenv = module;
+					if (me.config.unloadAfterInit) {
+						Engine.unload();
+					}
 				}
 				preloader.setProgressFunc(this.config.onProgress);
 				if (me.config.renderingDriver === 'webgpu' && !me.config.preinitializedWebGPUDevice && !workerWebGPU) {
