@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="referrer" content="no-referrer">
+  <meta name="protorts-portal" content="">
+  <title>Hautes-Rives · ProtoRTS</title>
+  <link rel="icon" href="icon.png">
+  <link rel="modulepreload" href="_framework/dotnet.js">
+  <style>
+    @font-face { font-family: Bree; src: url("BreeSerif.ttf") }
+    * { box-sizing: border-box }
+    body { margin: 0; background: #102432; color: #fff4d8; font: 16px system-ui, sans-serif; overflow: hidden }
+    canvas { display: block; outline: none; touch-action: none }
+    main {
+      position: fixed; inset: 0; text-align: center; display: grid; justify-items: center;
+      align-content: center; background: radial-gradient(ellipse at 50% 40%, #214555, #102432 70%);
+      padding: 1.5rem;
+    }
+    img { width: clamp(90px, 26vmin, 210px); margin: -4vmin 0 -1vmin }
+    small { color: #ffda84; letter-spacing: .48em; padding-left: .48em; font-weight: 700 }
+    h1 { font: 400 clamp(36px, 8vmin, 72px)/1.15 Bree, Georgia, serif; margin: .15em 0 .55em }
+    progress {
+      appearance: none; width: min(76vw, 320px); height: 5px; background: #40616b;
+      border: none; border-radius: 6px; overflow: hidden; color: #fac45b;
+    }
+    progress::-webkit-progress-bar { background: #40616b }
+    progress::-webkit-progress-value { background: #fac45b }
+    progress::-moz-progress-bar { background: #fac45b }
+    p { max-width: 32em; line-height: 1.5; margin: 1em 0; color: #f1e1bc }
+    .portrait { display: none }
+    @media (pointer: coarse) and (orientation: portrait) and (max-width: 640px) {
+      .portrait { display: block; max-width: 18em; color: #ffda84 }
+    }
+    button { font: inherit; background: #fac45b; color: #102432; padding: .6em 1.5em; border: 0; border-radius: 5px; cursor: pointer }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" aria-label="Hautes-Rives"></canvas>
+  <main>
+    <img src="crest.png" alt="">
+    <small>PROTORTS</small>
+    <h1>Hautes-Rives</h1>
+    <progress max="100" value="0" aria-label="Chargement du jeu"></progress>
+    <p role="status">Chargement du jeu…</p>
+    <p class="portrait">Tournez votre téléphone pour agrandir les commandes.</p>
+    <button hidden onclick="location.reload()">Réessayer</button>
+    <noscript>Activez JavaScript pour jouer.</noscript>
+  </main>
+  <script src="godot.js"></script>
+  <script type="module">
+    const splash = document.querySelector('main')
+    const progress = document.querySelector('progress')
+    const status = document.querySelector('[role=status]')
+    function fail(message) {
+      progress.hidden = true
+      status.textContent = message
+      document.querySelector('button').hidden = false
+    }
+
+    async function play() {
+      if (location.protocol === 'file:') return fail('Ouvrez le jeu depuis un serveur web.')
+      if (Engine.getMissingFeatures({ threads: false }).length) {
+        return fail('Utilisez un navigateur compatible avec WebGL 2 et WebAssembly, avec l’accélération graphique activée.')
+      }
+      const sizes = await fetch('twodog.sizes.json').then(response => response.json())
+      const engine = new Engine({
+        executable: 'godot', canvasResizePolicy: 2, focusCanvas: true, experimentalVK: true,
+        ensureCrossOriginIsolationHeaders: false, fileSizes: sizes,
+        onProgress(current, total) {
+          if (total <= 0) return
+          progress.value = 100 * current / total
+          if (current >= total) status.textContent = 'Préparation de la vallée…'
+        }
+      })
+      const show = () => {
+        splash.remove()
+        document.querySelector('canvas').focus()
+      }
+      if (Engine.reportsFrames) {
+        window.addEventListener('2dog:frame', function frame(event) {
+          if (event.detail < 4) return
+          window.removeEventListener('2dog:frame', frame)
+          show()
+        })
+      }
+      const portal = document.querySelector('meta[name=protorts-portal]').content.trim()
+      const args = []
+      if (portal) {
+        const url = new URL(portal, location.href)
+        if (url.origin !== location.origin || url.username || url.password) {
+          return fail('La liste des mondes doit être hébergée sur le même site que le jeu.')
+        }
+        args.push('--protorts-portal', url.href)
+      }
+      await engine.startGame({ args })
+      if (!Engine.reportsFrames) show()
+    }
+
+    play().catch(error => {
+      console.error(error)
+      fail('Le jeu n’a pas pu démarrer. Vérifiez votre connexion et réessayez.')
+    })
+  </script>
+</body>
+</html>
